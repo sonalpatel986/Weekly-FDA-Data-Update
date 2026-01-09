@@ -1,0 +1,36 @@
+import pdfplumber
+import pandas as pd
+import requests
+import io
+
+def download_and_convert_fda_pdf():
+    url = "https://www.fda.gov/media/166048/download"
+    headers = {'User-Agent': 'Mozilla/5.0'}
+    
+    print("Downloading PDF...")
+    response = requests.get(url, headers=headers)
+    
+    # Use io.BytesIO to treat the downloaded content as a file in memory
+    with pdfplumber.open(io.BytesIO(response.content)) as pdf:
+        all_tables = []
+        
+        print(f"Processing {len(pdf.pages)} pages...")
+        for page in pdf.pages:
+            # extract_table() finds the table grid automatically
+            table = page.extract_table()
+            if table:
+                all_tables.extend(table)
+        
+        # Convert list of lists to a DataFrame
+        # Note: The first row usually contains headers
+        df = pd.DataFrame(all_tables[1:], columns=all_tables[0])
+        
+        # Clean data (remove newlines that often appear in PDF tables)
+        df = df.replace('\n', ' ', regex=True)
+        
+        # Save to CSV
+        df.to_csv("fda_patent_certifications.csv", index=False)
+        print("Success! File saved as fda_patent_certifications.csv")
+
+if __name__ == "__main__":
+    download_and_convert_fda_pdf()
